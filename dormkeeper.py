@@ -132,6 +132,36 @@ def fetch_day(session, date):
         return []
 
 
+def scan_detail(session, start, end, state_path):
+    state = load_state(state_path)
+    result = {}
+    for ym in month_range(start, end):
+        try:
+            r = session.get(LIST_API, params={"date": ym}, timeout=30)
+            lst = r.json().get("data") or []
+        except Exception:
+            lst = []
+        cnt = {"new": 0, "ok": 0, "cleaned": 0}
+        for day in lst:
+            if day.get("status") not in WANT_STATUS:
+                continue
+            for rec in fetch_day(session, day["date"]):
+                rid = rec.get("attendanceRecordId")
+                if not rid:
+                    continue
+                prev = state["records"].get(rid)
+                if prev and prev.get("status") == "cleaned":
+                    cnt["cleaned"] += 1
+                elif prev and prev.get("status") == "ok" and os.path.exists(prev.get("file", "")):
+                    cnt["ok"] += 1
+                elif rec.get("snappedPicUrl"):
+                    cnt["new"] += 1
+                else:
+                    cnt["cleaned"] += 1
+        result[ym] = cnt
+    return result
+
+
 def download(url, path, session):
     url = url.replace("http://ssgl.ujn.edu.cn:443/", "https://ssgl.ujn.edu.cn/")
     if url.startswith("http://"):
@@ -406,15 +436,25 @@ def run_gui():
             session_box["s"] = session
             now = datetime.now()
             d_end = "%04d/%02d" % (now.year, now.month)
-            q.put("正在扫描可用月份 ...")
-            scan = scan_months(session, "2025/08", d_end)
-            avail = {m: c for m, c in scan.items() if c > 0}
-            if not avail:
-                q.put("未发现任何可下载的考勤记录。")
-            else:
-                q.put("各月可下载的记录数:")
+            q.put("正在扫描(逐日核对照片状态, 请稍候) ...")
+            scan = scan_detail(session, "2025/08", d_end, "attendance_state.json")
+            avail = {m: c["new"] for m, c in scan.items() if c["new"] > 0}
+            cleaned = {m: c["cleaned"] for m, c in scan.items() if c["cleaned"] > 0}
+            downloaded = {m: c["ok"] for m, c in scan.items() if c["ok"] > 0}
+            if avail:
+                q.put("可下载的月份:")
                 for m in sorted(avail):
                     q.put("  %s : %d 条" % (m, avail[m]))
+            if cleaned:
+                q.put("照片已被服务器清理(无法下载):")
+                for m in sorted(cleaned):
+                    q.put("  %s : %d 条" % (m, cleaned[m]))
+            if downloaded:
+                q.put("已下载(本地已存在):")
+                for m in sorted(downloaded):
+                    q.put("  %s : %d 条" % (m, downloaded[m]))
+            if not avail and not cleaned and not downloaded:
+                q.put("未发现任何考勤记录。")
             q.put(("months", avail))
         except Exception as ex:
             q.put("出错: %s" % ex)
