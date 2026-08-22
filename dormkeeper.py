@@ -413,9 +413,11 @@ def run_gui():
     tk.Label(ofrm, text="保存目录", font=("Microsoft YaHei", 9)).pack(side="left")
     out_var = tk.StringVar(value="photos")
     tk.Entry(ofrm, textvariable=out_var, width=20, font=("Consolas", 10)).pack(side="left", padx=6)
+    style = ttk.Style(root)
+    style.configure("Big.TCheckbutton", font=("Microsoft YaHei", 10), indicatorsize=22)
     by_month_var = tk.BooleanVar(value=True)
-    tk.Checkbutton(ofrm, text="按年月分文件夹", variable=by_month_var,
-                   font=("Microsoft YaHei", 9)).pack(side="left", padx=10)
+    ttk.Checkbutton(ofrm, text="按年月分文件夹", variable=by_month_var,
+                    style="Big.TCheckbutton").pack(side="left", padx=10)
 
     log = scrolledtext.ScrolledText(root, state="disabled", height=18, font=("Consolas", 9))
     log.pack(fill="both", expand=True, padx=22, pady=(16, 6))
