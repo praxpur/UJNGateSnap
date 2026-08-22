@@ -170,7 +170,7 @@ def download(url, path, session):
         with open(path, "wb") as f:
             f.write(r.content)
         return True, ""
-    if b"11101" in r.content or b"block info error" in r.content:
+    if b"get img" in r.content or b"block info error" in r.content or b"read data error" in r.content:
         return False, "已清理"
     return False, "http=%d len=%d" % (r.status_code, len(r.content))
 
