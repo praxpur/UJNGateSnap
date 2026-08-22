@@ -475,8 +475,14 @@ def run_gui():
     except Exception:
         pass
 
-    tk.Label(root, text="%s · %s" % (APP_NAME, APP_NAME_EN),
-             font=("Microsoft YaHei", 16, "bold")).pack(pady=(16, 0))
+    title_frm = tk.Frame(root)
+    title_frm.pack(fill="x", padx=22, pady=(16, 0))
+    tk.Label(title_frm, text="%s · %s" % (APP_NAME, APP_NAME_EN),
+             font=("Microsoft YaHei", 16, "bold")).pack(side="left")
+    about_btn = tk.Button(title_frm, text="!", font=("Microsoft YaHei", 13, "bold"),
+                          relief="flat", bg="#e8e8e8", fg="#555555", width=3,
+                          activebackground="#d0d0d0")
+    about_btn.pack(side="right")
     tk.Label(root, text="考勤抓拍照片自动归档",
              font=("Microsoft YaHei", 10), fg="#666666").pack(pady=(2, 14))
 
@@ -735,6 +741,53 @@ def run_gui():
         threading.Thread(target=video_worker, args=(out_var.get().strip(),), daemon=True).start()
         root.after(100, poll)
 
+    def open_url(url):
+        import webbrowser
+        webbrowser.open(url)
+
+    def show_about():
+        win = tk.Toplevel(root)
+        win.title("关于 %s" % APP_NAME)
+        win.geometry("440x360")
+        win.resizable(False, False)
+        win.transient(root)
+        win.grab_set()
+        win.update_idletasks()
+        sw2, sh2 = win.winfo_screenwidth(), win.winfo_screenheight()
+        w2, h2 = 440, 360
+        win.geometry("%dx%d+%d+%d" % (w2, h2, (sw2 - w2) // 2, (sh2 - h2) // 2))
+        try:
+            win.iconbitmap(os.path.join(os.path.dirname(os.path.abspath(__file__)), "icon.ico"))
+        except Exception:
+            pass
+
+        tk.Label(win, text="%s · %s" % (APP_NAME, APP_NAME_EN),
+                 font=("Microsoft YaHei", 14, "bold")).pack(pady=(22, 2))
+        tk.Label(win, text="考勤抓拍照片自动归档工具",
+                 font=("Microsoft YaHei", 10), fg="#666666").pack()
+
+        tk.Label(win, text="开源仓库", font=("Microsoft YaHei", 10, "bold"),
+                 fg="#333333").pack(anchor="w", padx=28, pady=(20, 2))
+        repo_lbl = tk.Label(win, text="https://github.com/PaleVerge/DormKeeper",
+                            font=("Consolas", 9), fg="#2F6FEB", cursor="hand2")
+        repo_lbl.pack(anchor="w", padx=28)
+        repo_lbl.bind("<Button-1>", lambda e: open_url("https://github.com/PaleVerge/DormKeeper"))
+
+        tk.Label(win, text="作者官网", font=("Microsoft YaHei", 10, "bold"),
+                 fg="#333333").pack(anchor="w", padx=28, pady=(14, 2))
+        blog_lbl = tk.Label(win, text="www.blog.proletlib.xyz",
+                            font=("Consolas", 9), fg="#2F6FEB", cursor="hand2")
+        blog_lbl.pack(anchor="w", padx=28)
+        blog_lbl.bind("<Button-1>", lambda e: open_url("https://www.blog.proletlib.xyz"))
+
+        tk.Label(win, text="开源协议", font=("Microsoft YaHei", 10, "bold"),
+                 fg="#333333").pack(anchor="w", padx=28, pady=(14, 2))
+        tk.Label(win, text="MIT License",
+                 font=("Consolas", 9), fg="#333333").pack(anchor="w", padx=28)
+        tk.Label(win, text="允许自由使用、修改、分发本软件，保留版权声明即可。",
+                 font=("Microsoft YaHei", 8), fg="#999999").pack(anchor="w", padx=28, pady=(2, 0))
+
+    about_btn.configure(command=show_about)
     scan_btn.configure(command=on_scan)
     dl_btn.configure(command=on_download)
     video_btn.configure(command=on_video)
