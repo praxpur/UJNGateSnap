@@ -263,10 +263,19 @@ class _QueueStream:
 
 
 def run_gui():
+    import ctypes
     import queue
     import threading
     import tkinter as tk
     from tkinter import ttk, scrolledtext, messagebox
+
+    try:
+        ctypes.windll.shcore.SetProcessDpiAwareness(2)
+    except Exception:
+        try:
+            ctypes.windll.user32.SetProcessDPIAware()
+        except Exception:
+            pass
 
     root = tk.Tk()
     root.title("%s %s" % (APP_NAME, APP_NAME_EN))
@@ -286,20 +295,31 @@ def run_gui():
     frm.pack(fill="x", padx=22)
     tk.Label(frm, text="登录链接", font=("Microsoft YaHei", 10)).pack(anchor="w")
     url_var = tk.StringVar()
-    tk.Entry(frm, textvariable=url_var, font=("Consolas", 9)).pack(fill="x", ipady=5, pady=(4, 6))
+    tk.Entry(frm, textvariable=url_var, font=("Consolas", 9)).pack(fill="x", ipady=5, pady=(4, 0))
 
-    hint = "如何获取链接：微信 → 通讯录 → 智慧济大 → 宿舍系统 → 右上角 ··· → 复制链接"
-    tk.Label(root, text=hint, font=("Microsoft YaHei", 8), fg="#999999").pack(anchor="w", padx=22)
+    bfrm = tk.Frame(root)
+    bfrm.pack(fill="x", padx=22, pady=(8, 4))
+    scan_btn = tk.Button(bfrm, text="扫描可用月份", font=("Microsoft YaHei", 9),
+                         bg="#2F6FEB", fg="white", activebackground="#2459c4",
+                         activeforeground="white", relief="flat", padx=14, pady=4)
+    scan_btn.pack(side="left")
+    tk.Label(bfrm, text="先粘贴链接 → 点「扫描可用月份」→ 下拉框选起止 → 开始下载",
+             font=("Microsoft YaHei", 8), fg="#999999").pack(side="left", padx=10)
+
+    tk.Label(root, text="如何获取链接：微信 → 通讯录 → 智慧济大 → 宿舍系统 → 右上角 ··· → 复制链接",
+             font=("Microsoft YaHei", 8), fg="#bbbbbb").pack(anchor="w", padx=22)
 
     dfrm = tk.Frame(root)
-    dfrm.pack(fill="x", padx=22, pady=14)
+    dfrm.pack(fill="x", padx=22, pady=(14, 0))
     tk.Label(dfrm, text="起始月份", font=("Microsoft YaHei", 9)).grid(row=0, column=0, sticky="w")
     start_var = tk.StringVar()
-    tk.Entry(dfrm, textvariable=start_var, width=12, font=("Consolas", 10)).grid(row=0, column=1, padx=(6, 18))
+    start_box = ttk.Combobox(dfrm, textvariable=start_var, state="readonly", width=20, font=("Consolas", 10))
+    start_box.grid(row=0, column=1, padx=(6, 18))
     tk.Label(dfrm, text="截止月份", font=("Microsoft YaHei", 9)).grid(row=0, column=2, sticky="w")
     end_var = tk.StringVar()
-    tk.Entry(dfrm, textvariable=end_var, width=12, font=("Consolas", 10)).grid(row=0, column=3, padx=(6, 0))
-    tk.Label(dfrm, text="留空 = 自动(最早~当月), 格式如 2026/01",
+    end_box = ttk.Combobox(dfrm, textvariable=end_var, state="readonly", width=20, font=("Consolas", 10))
+    end_box.grid(row=0, column=3, padx=(6, 0))
+    tk.Label(dfrm, text="未扫描时留空 = 自动(最早~当月)",
              font=("Microsoft YaHei", 8), fg="#999999").grid(row=1, column=0, columnspan=4, sticky="w", pady=(6, 0))
 
     ofrm = tk.Frame(root)
@@ -316,9 +336,10 @@ def run_gui():
              font=("Microsoft YaHei", 9)).pack(fill="x", padx=22, pady=(0, 6))
 
     q = queue.Queue()
-    btn = tk.Button(root, text="开始下载", font=("Microsoft YaHei", 11, "bold"),
-                    bg="#2F6FEB", fg="white", activebackground="#2459c4",
-                    activeforeground="white", relief="flat", padx=30, pady=6)
+    session_box = {}
+    dl_btn = tk.Button(root, text="开始下载", font=("Microsoft YaHei", 11, "bold"),
+                       bg="#2F6FEB", fg="white", activebackground="#2459c4",
+                       activeforeground="white", relief="flat", padx=30, pady=6)
 
     def append(txt):
         log.configure(state="normal")
@@ -326,31 +347,92 @@ def run_gui():
         log.see("end")
         log.configure(state="disabled")
 
+    def clear_log():
+        log.configure(state="normal")
+        log.delete("1.0", "end")
+        log.configure(state="disabled")
+
+    def parse_month(s):
+        s = s.strip()
+        if not s or s.startswith("自动"):
+            return ""
+        return s.split(" ")[0].split("(")[0].strip()
+
+    def fill_months(avail):
+        months = sorted(avail)
+        labels = ["自动(全部)"] + ["%s (%d条)" % (m, avail[m]) for m in months]
+        start_box["values"] = labels
+        end_box["values"] = labels
+        if months:
+            start_var.set(labels[1])
+            end_var.set(labels[-1])
+        else:
+            start_var.set(labels[0])
+            end_var.set(labels[0])
+
     def poll():
         try:
             while True:
                 msg = q.get_nowait()
+                if isinstance(msg, tuple):
+                    if msg[0] == "months":
+                        fill_months(msg[1])
+                    elif msg[0] == "scan_done":
+                        scan_btn.configure(state="normal")
+                        status_var.set("扫描完成, 请在下方选择起止月份")
+                    elif msg[0] == "done":
+                        dl_btn.configure(state="normal")
+                        status_var.set("完成")
+                    continue
                 if msg is None:
-                    btn.configure(state="normal")
+                    dl_btn.configure(state="normal")
                     status_var.set("完成")
-                    return
+                    continue
                 append(msg)
         except queue.Empty:
             pass
         root.after(100, poll)
 
-    def worker(url, start, end, outdir):
+    def scan_worker(url):
         old = sys.stdout
         sys.stdout = _QueueStream(q)
         try:
             q.put("登录中 ...")
             session = login(url)
-            if start and end:
-                s, e = norm_month(start), norm_month(end)
+            session_box["s"] = session
+            now = datetime.now()
+            d_end = "%04d/%02d" % (now.year, now.month)
+            q.put("正在扫描可用月份 ...")
+            scan = scan_months(session, "2025/08", d_end)
+            avail = {m: c for m, c in scan.items() if c > 0}
+            if not avail:
+                q.put("未发现任何可下载的考勤记录。")
+            else:
+                q.put("各月可下载的记录数:")
+                for m in sorted(avail):
+                    q.put("  %s : %d 条" % (m, avail[m]))
+            q.put(("months", avail))
+        except Exception as ex:
+            q.put("出错: %s" % ex)
+        finally:
+            sys.stdout = old
+            q.put(("scan_done",))
+
+    def dl_worker(url, start, end, outdir):
+        old = sys.stdout
+        sys.stdout = _QueueStream(q)
+        try:
+            session = session_box.get("s")
+            if session is None:
+                q.put("登录中 ...")
+                session = login(url)
+            s = parse_month(start)
+            e = parse_month(end)
+            if s and e:
+                s, e = norm_month(s), norm_month(e)
             else:
                 now = datetime.now()
                 d_end = "%04d/%02d" % (now.year, now.month)
-                q.put("正在扫描可用月份 ...")
                 scan = scan_months(session, "2025/08", d_end)
                 avail = [m for m, c in scan.items() if c > 0]
                 if not avail:
@@ -362,25 +444,34 @@ def run_gui():
             q.put("出错: %s" % ex)
         finally:
             sys.stdout = old
-            q.put(None)
+            q.put(("done",))
 
-    def on_start():
+    def on_scan():
         url = url_var.get().strip()
         if not url:
             messagebox.showwarning(APP_NAME, "请先粘贴登录链接。")
             return
-        btn.configure(state="disabled")
-        status_var.set("运行中 ...")
-        log.configure(state="normal")
-        log.delete("1.0", "end")
-        log.configure(state="disabled")
-        threading.Thread(target=worker, args=(url, start_var.get().strip(),
-                                             end_var.get().strip(), out_var.get().strip()),
+        scan_btn.configure(state="disabled")
+        status_var.set("扫描中 ...")
+        clear_log()
+        threading.Thread(target=scan_worker, args=(url,), daemon=True).start()
+        root.after(100, poll)
+
+    def on_download():
+        url = url_var.get().strip()
+        if not url:
+            messagebox.showwarning(APP_NAME, "请先粘贴登录链接。")
+            return
+        dl_btn.configure(state="disabled")
+        status_var.set("下载中 ...")
+        clear_log()
+        threading.Thread(target=dl_worker, args=(url, start_var.get(), end_var.get(), out_var.get().strip()),
                          daemon=True).start()
         root.after(100, poll)
 
-    btn.configure(command=on_start)
-    btn.pack(pady=(0, 2))
+    scan_btn.configure(command=on_scan)
+    dl_btn.configure(command=on_download)
+    dl_btn.pack(pady=(0, 8))
     root.mainloop()
 
 
