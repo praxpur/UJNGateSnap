@@ -1,0 +1,27 @@
+# 照片与数据(绝不提交)
+photos/
+preview/
+*.jpg
+*.jpeg
+*.png
+*.gif
+
+# 运行时状态与去重清单
+attendance_state.json
+
+# 环境与缓存
+.reasonix/
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# 逆向分析临时文件
+cookies.txt
+index.js
+chunk-*.js
+
+# PyInstaller 构建产物
+build/
+dist/
+*.spec
