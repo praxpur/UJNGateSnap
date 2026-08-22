@@ -301,6 +301,40 @@ def run(session, start, end, outdir, state_path, log=print, by_month=True):
     return ok, skip, cleaned, fail
 
 
+def make_video(outdir, video_path=None, fps=2, log=print):
+    import imageio.v2 as imageio
+    import numpy as np
+    from PIL import Image
+
+    imgs = []
+    for root, _dirs, files in os.walk(outdir):
+        for f in files:
+            if f.lower().endswith((".jpg", ".jpeg", ".png")):
+                imgs.append(os.path.join(root, f))
+    imgs.sort()
+    if not imgs:
+        log("未找到任何图片, 无法合成视频。")
+        return False
+    if video_path is None:
+        video_path = os.path.join(outdir, "attendance_video.mp4")
+
+    log("共 %d 张图片, 开始合成视频(帧率 %s fps)..." % (len(imgs), fps))
+    with Image.open(imgs[0]) as first:
+        w, h = first.size
+    log("统一尺寸为 %dx%d" % (w, h))
+
+    writer = imageio.get_writer(video_path, fps=fps, quality=7)
+    try:
+        for p in imgs:
+            with Image.open(p) as im:
+                arr = np.array(im.convert("RGB").resize((w, h)))
+            writer.append_data(arr)
+    finally:
+        writer.close()
+    log("视频已生成: %s" % video_path)
+    return True
+
+
 def cli_main():
     ap = argparse.ArgumentParser(description="%s %s" % (APP_NAME, APP_NAME_EN))
     ap.add_argument("url", nargs="?", help="企业微信完整链接(含 code)")
@@ -309,6 +343,8 @@ def cli_main():
     ap.add_argument("--outdir", default="photos", help="输出目录, 默认 photos")
     ap.add_argument("--state", default="attendance_state.json", help="状态文件")
     ap.add_argument("--flat", action="store_true", help="平铺到同一文件夹(不按年月分文件夹)")
+    ap.add_argument("--video", action="store_true", help="下载后把文件夹内所有图片按时间合成视频")
+    ap.add_argument("--fps", type=float, default=2, help="视频帧率, 默认 2")
     a = ap.parse_args()
 
     url = a.url or input("请粘贴企业微信完整链接: ").strip()
@@ -334,6 +370,8 @@ def cli_main():
         end = input("请输入截止月份(如 2026/07, 回车=当月): ").strip() or default_end
 
     run(session, norm_month(start), norm_month(end), a.outdir, a.state, by_month=not a.flat)
+    if a.video:
+        make_video(a.outdir, fps=a.fps)
 
 
 # ---------------- GUI ----------------
@@ -434,9 +472,16 @@ def run_gui():
 
     q = queue.Queue()
     session_box = {}
-    dl_btn = tk.Button(root, text="开始下载", font=("Microsoft YaHei", 11, "bold"),
+    btns = tk.Frame(root)
+    btns.pack(pady=(0, 8))
+    dl_btn = tk.Button(btns, text="开始下载", font=("Microsoft YaHei", 11, "bold"),
                        bg="#2F6FEB", fg="white", activebackground="#2459c4",
                        activeforeground="white", relief="flat", padx=30, pady=6)
+    dl_btn.pack(side="left", padx=8)
+    video_btn = tk.Button(btns, text="合成视频", font=("Microsoft YaHei", 11, "bold"),
+                          bg="#8a8f98", fg="white", activebackground="#6f747d",
+                          activeforeground="white", relief="flat", padx=30, pady=6)
+    video_btn.pack(side="left", padx=8)
 
     def append(txt):
         log.configure(state="normal")
@@ -479,10 +524,12 @@ def run_gui():
                         status_var.set("扫描完成, 请在下方选择起止月份")
                     elif msg[0] == "done":
                         dl_btn.configure(state="normal")
+                        video_btn.configure(state="normal")
                         status_var.set("完成")
                     continue
                 if msg is None:
                     dl_btn.configure(state="normal")
+                    video_btn.configure(state="normal")
                     status_var.set("完成")
                     continue
                 append(msg)
@@ -580,9 +627,27 @@ def run_gui():
                          daemon=True).start()
         root.after(100, poll)
 
+    def video_worker(outdir):
+        old = sys.stdout
+        sys.stdout = _QueueStream(q)
+        try:
+            make_video(outdir or "photos")
+        except Exception as ex:
+            q.put("出错: %s" % ex)
+        finally:
+            sys.stdout = old
+            q.put(("done",))
+
+    def on_video():
+        video_btn.configure(state="disabled")
+        status_var.set("合成视频中 ...")
+        clear_log()
+        threading.Thread(target=video_worker, args=(out_var.get().strip(),), daemon=True).start()
+        root.after(100, poll)
+
     scan_btn.configure(command=on_scan)
     dl_btn.configure(command=on_download)
-    dl_btn.pack(pady=(0, 8))
+    video_btn.configure(command=on_video)
     root.mainloop()
 
 
