@@ -315,7 +315,21 @@ def load_font(size):
         return ImageFont.load_default()
 
 
+def has_video_support():
+    try:
+        import imageio.v2  # noqa: F401
+        import imageio_ffmpeg  # noqa: F401
+        import numpy  # noqa: F401
+        from PIL import Image  # noqa: F401
+        return True
+    except Exception:
+        return False
+
+
 def make_video(outdir, video_path=None, fps=2, show_name=False, custom_text="", log=print):
+    if not has_video_support():
+        log("此版本不含视频合成功能, 请使用完整版 DormKeeper.exe。")
+        return False
     import imageio.v2 as imageio
     import numpy as np
     from PIL import Image, ImageDraw
@@ -495,8 +509,11 @@ def run_gui():
     ttk.Checkbutton(ofrm, text="按年月分文件夹", variable=by_month_var,
                     style="Big.TCheckbutton").pack(side="left", padx=10)
 
+    video_ok = has_video_support()
+
     vfrm = tk.Frame(root)
-    vfrm.pack(fill="x", padx=22, pady=(8, 0))
+    if video_ok:
+        vfrm.pack(fill="x", padx=22, pady=(8, 0))
     tk.Label(vfrm, text="视频:", font=("Microsoft YaHei", 9)).pack(side="left")
     video_time_var = tk.BooleanVar(value=True)
     ttk.Checkbutton(vfrm, text="显示拍摄时间", variable=video_time_var,
@@ -522,9 +539,12 @@ def run_gui():
                        bg="#2F6FEB", fg="white", activebackground="#2459c4",
                        activeforeground="white", relief="flat", padx=30, pady=6)
     dl_btn.pack(side="left", padx=8)
-    video_btn = tk.Button(btns, text="合成视频", font=("Microsoft YaHei", 11, "bold"),
+    video_btn = tk.Button(btns, text="合成视频" if video_ok else "合成视频(仅完整版)",
+                          font=("Microsoft YaHei", 11, "bold"),
                           bg="#8a8f98", fg="white", activebackground="#6f747d",
                           activeforeground="white", relief="flat", padx=30, pady=6)
+    if not video_ok:
+        video_btn.configure(state="disabled")
     video_btn.pack(side="left", padx=8)
 
     def append(txt):
