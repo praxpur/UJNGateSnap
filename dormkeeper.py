@@ -132,33 +132,84 @@ def fetch_day(session, date):
         return []
 
 
-def scan_detail(session, start, end, state_path):
+def probe_photo(session, url):
+    url = url.replace("http://ssgl.ujn.edu.cn:443/", "https://ssgl.ujn.edu.cn/")
+    if url.startswith("http://"):
+        url = "https://" + url[len("http://"):]
+    try:
+        with session.get(url, stream=True, timeout=30) as r:
+            if r.status_code == 200:
+                return "ok"
+            body = r.content
+            if b"get img" in body or b"block info error" in body or b"read data error" in body:
+                return "cleaned"
+            return "error"
+    except Exception:
+        return "error"
+
+
+def scan_detail(session, start, end, state_path, progress=None):
+    import concurrent.futures as cf
     state = load_state(state_path)
-    result = {}
-    for ym in month_range(start, end):
+    months = month_range(start, end)
+
+    def get_list(ym):
         try:
             r = session.get(LIST_API, params={"date": ym}, timeout=30)
-            lst = r.json().get("data") or []
+            return ym, r.json().get("data") or []
         except Exception:
-            lst = []
-        cnt = {"new": 0, "ok": 0, "cleaned": 0}
-        for day in lst:
+            return ym, []
+
+    lists = {}
+    with cf.ThreadPoolExecutor(max_workers=8) as ex:
+        for ym, days in ex.map(get_list, months):
+            lists[ym] = days
+
+    dates = [d["date"] for days in lists.values() for d in days if d.get("status") in WANT_STATUS]
+
+    def get_detail(date):
+        return date, fetch_day(session, date)
+
+    recs_by_date = {}
+    with cf.ThreadPoolExecutor(max_workers=8) as ex:
+        for date, recs in ex.map(get_detail, dates):
+            recs_by_date[date] = recs
+
+    result = {ym: {"new": 0, "ok": 0, "cleaned": 0} for ym in months}
+    to_probe = []
+
+    for ym in months:
+        for day in lists.get(ym, []):
             if day.get("status") not in WANT_STATUS:
                 continue
-            for rec in fetch_day(session, day["date"]):
+            for rec in recs_by_date.get(day["date"], []):
                 rid = rec.get("attendanceRecordId")
                 if not rid:
                     continue
                 prev = state["records"].get(rid)
                 if prev and prev.get("status") == "cleaned":
-                    cnt["cleaned"] += 1
+                    result[ym]["cleaned"] += 1
                 elif prev and prev.get("status") == "ok" and os.path.exists(prev.get("file", "")):
-                    cnt["ok"] += 1
+                    result[ym]["ok"] += 1
                 elif rec.get("snappedPicUrl"):
-                    cnt["new"] += 1
+                    to_probe.append((ym, rec["snappedPicUrl"]))
                 else:
-                    cnt["cleaned"] += 1
-        result[ym] = cnt
+                    result[ym]["cleaned"] += 1
+
+    if progress:
+        progress("共 %d 张照片需要核对云端状态, 请稍候..." % len(to_probe))
+
+    urls = list(dict.fromkeys(u for _, u in to_probe))
+    statuses = {}
+    with cf.ThreadPoolExecutor(max_workers=16) as ex:
+        statuses = dict(zip(urls, ex.map(lambda u: probe_photo(session, u), urls)))
+
+    for ym, u in to_probe:
+        if statuses.get(u) == "cleaned":
+            result[ym]["cleaned"] += 1
+        else:
+            result[ym]["new"] += 1
+
     return result
 
 
@@ -436,8 +487,9 @@ def run_gui():
             session_box["s"] = session
             now = datetime.now()
             d_end = "%04d/%02d" % (now.year, now.month)
-            q.put("正在扫描(逐日核对照片状态, 请稍候) ...")
-            scan = scan_detail(session, "2025/08", d_end, "attendance_state.json")
+            q.put("正在扫描(并发核对云端照片状态) ...")
+            scan = scan_detail(session, "2025/08", d_end, "attendance_state.json",
+                               progress=lambda m: q.put(m))
             avail = {m: c["new"] for m, c in scan.items() if c["new"] > 0}
             cleaned = {m: c["cleaned"] for m, c in scan.items() if c["cleaned"] > 0}
             downloaded = {m: c["ok"] for m, c in scan.items() if c["ok"] > 0}
