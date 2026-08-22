@@ -279,8 +279,12 @@ def run_gui():
 
     root = tk.Tk()
     root.title("%s %s" % (APP_NAME, APP_NAME_EN))
-    root.geometry("700x620")
-    root.minsize(640, 560)
+    sw = root.winfo_screenwidth()
+    sh = root.winfo_screenheight()
+    w = max(780, int(sw * 0.46))
+    h = max(700, int(sh * 0.78))
+    root.geometry("%dx%d+%d+%d" % (w, h, (sw - w) // 2, (sh - h) // 2))
+    root.minsize(680, 560)
     try:
         root.iconbitmap(os.path.join(os.path.dirname(os.path.abspath(__file__)), "icon.ico"))
     except Exception:
@@ -328,7 +332,7 @@ def run_gui():
     out_var = tk.StringVar(value="photos")
     tk.Entry(ofrm, textvariable=out_var, width=20, font=("Consolas", 10)).pack(side="left", padx=6)
 
-    log = scrolledtext.ScrolledText(root, state="disabled", height=14, font=("Consolas", 9))
+    log = scrolledtext.ScrolledText(root, state="disabled", height=18, font=("Consolas", 9))
     log.pack(fill="both", expand=True, padx=22, pady=(16, 6))
 
     status_var = tk.StringVar(value="就绪")
@@ -343,7 +347,7 @@ def run_gui():
 
     def append(txt):
         log.configure(state="normal")
-        log.insert("end", txt)
+        log.insert("end", txt + "\n")
         log.see("end")
         log.configure(state="disabled")
 
