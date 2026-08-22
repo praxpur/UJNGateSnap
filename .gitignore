@@ -26,3 +26,6 @@ chunk-*.js
 build/
 dist/
 *.spec
+
+# IDE
+.idea/
