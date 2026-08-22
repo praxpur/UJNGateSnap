@@ -230,7 +230,7 @@ def download(url, path, session):
     return False, "http=%d len=%d" % (r.status_code, len(r.content))
 
 
-def run(session, start, end, outdir, state_path, log=print):
+def run(session, start, end, outdir, state_path, log=print, by_month=True):
     state = load_state(state_path)
     os.makedirs(outdir, exist_ok=True)
     ok = skip = cleaned = fail = 0
@@ -259,7 +259,7 @@ def run(session, start, end, outdir, state_path, log=print):
                     cleaned += 1
                     continue
                 dev = clean(rec.get("devName") or "未知设备")
-                folder = os.path.join(outdir, dt.strftime("%Y-%m"))
+                folder = os.path.join(outdir, dt.strftime("%Y-%m")) if by_month else outdir
                 os.makedirs(folder, exist_ok=True)
                 path = os.path.join(folder, "%s_%s.jpg" % (dt.strftime("%Y-%m-%d_%H%M%S"), dev))
                 if os.path.exists(path):
@@ -302,6 +302,7 @@ def cli_main():
     ap.add_argument("--end", help="截止月份 YYYY-MM 或 YYYY/MM")
     ap.add_argument("--outdir", default="photos", help="输出目录, 默认 photos")
     ap.add_argument("--state", default="attendance_state.json", help="状态文件")
+    ap.add_argument("--flat", action="store_true", help="平铺到同一文件夹(不按年月分文件夹)")
     a = ap.parse_args()
 
     url = a.url or input("请粘贴企业微信完整链接: ").strip()
@@ -326,7 +327,7 @@ def cli_main():
         start = input("请输入起始月份(如 2026/01, 回车=最早): ").strip() or min(avail)
         end = input("请输入截止月份(如 2026/07, 回车=当月): ").strip() or default_end
 
-    run(session, norm_month(start), norm_month(end), a.outdir, a.state)
+    run(session, norm_month(start), norm_month(end), a.outdir, a.state, by_month=not a.flat)
 
 
 # ---------------- GUI ----------------
@@ -412,6 +413,9 @@ def run_gui():
     tk.Label(ofrm, text="保存目录", font=("Microsoft YaHei", 9)).pack(side="left")
     out_var = tk.StringVar(value="photos")
     tk.Entry(ofrm, textvariable=out_var, width=20, font=("Consolas", 10)).pack(side="left", padx=6)
+    by_month_var = tk.BooleanVar(value=True)
+    tk.Checkbutton(ofrm, text="按年月分文件夹", variable=by_month_var,
+                   font=("Microsoft YaHei", 9)).pack(side="left", padx=10)
 
     log = scrolledtext.ScrolledText(root, state="disabled", height=18, font=("Consolas", 9))
     log.pack(fill="both", expand=True, padx=22, pady=(16, 6))
@@ -514,7 +518,7 @@ def run_gui():
             sys.stdout = old
             q.put(("scan_done",))
 
-    def dl_worker(url, start, end, outdir):
+    def dl_worker(url, start, end, outdir, by_month):
         old = sys.stdout
         sys.stdout = _QueueStream(q)
         try:
@@ -535,7 +539,7 @@ def run_gui():
                     q.put("未发现任何可下载的考勤记录。")
                     return
                 s, e = min(avail), d_end
-            run(session, s, e, outdir or "photos", "attendance_state.json")
+            run(session, s, e, outdir or "photos", "attendance_state.json", by_month=by_month)
         except Exception as ex:
             q.put("出错: %s" % ex)
         finally:
@@ -561,7 +565,8 @@ def run_gui():
         dl_btn.configure(state="disabled")
         status_var.set("下载中 ...")
         clear_log()
-        threading.Thread(target=dl_worker, args=(url, start_var.get(), end_var.get(), out_var.get().strip()),
+        threading.Thread(target=dl_worker, args=(url, start_var.get(), end_var.get(),
+                                                out_var.get().strip(), by_month_var.get()),
                          daemon=True).start()
         root.after(100, poll)
 
