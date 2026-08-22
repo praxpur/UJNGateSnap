@@ -385,9 +385,9 @@ def run_gui():
 
     bfrm = tk.Frame(root)
     bfrm.pack(fill="x", padx=22, pady=(8, 4))
-    scan_btn = tk.Button(bfrm, text="扫描可用月份", font=("Microsoft YaHei", 9),
+    scan_btn = tk.Button(bfrm, text="扫描可用月份", font=("Microsoft YaHei", 11, "bold"),
                          bg="#2F6FEB", fg="white", activebackground="#2459c4",
-                         activeforeground="white", relief="flat", padx=14, pady=4)
+                         activeforeground="white", relief="flat", padx=30, pady=6)
     scan_btn.pack(side="left")
     tk.Label(bfrm, text="先粘贴链接 → 点「扫描可用月份」→ 下拉框选起止 → 开始下载",
              font=("Microsoft YaHei", 8), fg="#999999").pack(side="left", padx=10)
