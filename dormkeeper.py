@@ -301,10 +301,24 @@ def run(session, start, end, outdir, state_path, log=print, by_month=True):
     return ok, skip, cleaned, fail
 
 
-def make_video(outdir, video_path=None, fps=2, log=print):
+def load_font(size):
+    from PIL import ImageFont
+    for fp in (r"C:\Windows\Fonts\msyh.ttc", r"C:\Windows\Fonts\simhei.ttf",
+               r"C:\Windows\Fonts\simsun.ttc", r"C:\Windows\Fonts\arial.ttf"):
+        try:
+            return ImageFont.truetype(fp, size)
+        except Exception:
+            continue
+    try:
+        return ImageFont.load_default(size)
+    except Exception:
+        return ImageFont.load_default()
+
+
+def make_video(outdir, video_path=None, fps=2, show_name=False, custom_text="", log=print):
     import imageio.v2 as imageio
     import numpy as np
-    from PIL import Image
+    from PIL import Image, ImageDraw
 
     imgs = []
     for root, _dirs, files in os.walk(outdir):
@@ -323,12 +337,28 @@ def make_video(outdir, video_path=None, fps=2, log=print):
         w, h = first.size
     log("统一尺寸为 %dx%d" % (w, h))
 
+    fsize = max(16, w // 16)
+    font = load_font(fsize) if (show_name or custom_text) else None
+
     writer = imageio.get_writer(video_path, fps=fps, quality=7)
     try:
         for p in imgs:
             with Image.open(p) as im:
-                arr = np.array(im.convert("RGB").resize((w, h)))
-            writer.append_data(arr)
+                frame = im.convert("RGB").resize((w, h))
+            if font is not None:
+                d = ImageDraw.Draw(frame)
+                y = 12
+                if show_name:
+                    label = os.path.basename(p)
+                    if label.lower().endswith((".jpg", ".jpeg", ".png")):
+                        label = os.path.splitext(label)[0]
+                    d.text((12, y), label, fill=(255, 255, 0), font=font,
+                           stroke_width=max(1, fsize // 12), stroke_fill=(0, 0, 0))
+                    y += fsize + 8
+                if custom_text:
+                    d.text((12, y), custom_text, fill=(255, 255, 255), font=font,
+                           stroke_width=max(1, fsize // 12), stroke_fill=(0, 0, 0))
+            writer.append_data(np.array(frame))
     finally:
         writer.close()
     log("视频已生成: %s" % video_path)
@@ -345,6 +375,8 @@ def cli_main():
     ap.add_argument("--flat", action="store_true", help="平铺到同一文件夹(不按年月分文件夹)")
     ap.add_argument("--video", action="store_true", help="下载后把文件夹内所有图片按时间合成视频")
     ap.add_argument("--fps", type=float, default=2, help="视频帧率, 默认 2")
+    ap.add_argument("--video-time", action="store_true", help="视频每帧左上角显示拍摄时间(照片名)")
+    ap.add_argument("--video-text", default="", help="视频叠加的自定义文字")
     a = ap.parse_args()
 
     url = a.url or input("请粘贴企业微信完整链接: ").strip()
@@ -371,7 +403,7 @@ def cli_main():
 
     run(session, norm_month(start), norm_month(end), a.outdir, a.state, by_month=not a.flat)
     if a.video:
-        make_video(a.outdir, fps=a.fps)
+        make_video(a.outdir, fps=a.fps, show_name=a.video_time, custom_text=a.video_text)
 
 
 # ---------------- GUI ----------------
@@ -462,6 +494,18 @@ def run_gui():
     by_month_var = tk.BooleanVar(value=True)
     ttk.Checkbutton(ofrm, text="按年月分文件夹", variable=by_month_var,
                     style="Big.TCheckbutton").pack(side="left", padx=10)
+
+    vfrm = tk.Frame(root)
+    vfrm.pack(fill="x", padx=22, pady=(8, 0))
+    tk.Label(vfrm, text="视频:", font=("Microsoft YaHei", 9)).pack(side="left")
+    video_time_var = tk.BooleanVar(value=True)
+    ttk.Checkbutton(vfrm, text="显示拍摄时间", variable=video_time_var,
+                    style="Big.TCheckbutton").pack(side="left", padx=(8, 0))
+    video_text_var = tk.BooleanVar(value=False)
+    ttk.Checkbutton(vfrm, text="叠加自定义文字:", variable=video_text_var,
+                    style="Big.TCheckbutton").pack(side="left", padx=(16, 0))
+    custom_text_var = tk.StringVar()
+    tk.Entry(vfrm, textvariable=custom_text_var, width=24, font=("Consolas", 10)).pack(side="left", padx=6)
 
     log = scrolledtext.ScrolledText(root, state="disabled", height=18, font=("Consolas", 9))
     log.pack(fill="both", expand=True, padx=22, pady=(16, 6))
@@ -631,7 +675,9 @@ def run_gui():
         old = sys.stdout
         sys.stdout = _QueueStream(q)
         try:
-            make_video(outdir or "photos")
+            make_video(outdir or "photos",
+                       show_name=video_time_var.get(),
+                       custom_text=custom_text_var.get().strip() if video_text_var.get() else "")
         except Exception as ex:
             q.put("出错: %s" % ex)
         finally:
