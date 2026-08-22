@@ -148,7 +148,7 @@ def probe_photo(session, url):
         return "error"
 
 
-def scan_detail(session, start, end, state_path, progress=None):
+def scan_detail(session, start, end, state_path, outdir="photos", by_month=True, progress=None):
     import concurrent.futures as cf
     state = load_state(state_path)
     months = month_range(start, end)
@@ -187,29 +187,38 @@ def scan_detail(session, start, end, state_path, progress=None):
                 if not rid:
                     continue
                 prev = state["records"].get(rid)
+                url_img = rec.get("snappedPicUrl")
                 if prev and prev.get("status") == "cleaned":
                     result[ym]["cleaned"] += 1
-                elif prev and prev.get("status") == "ok" and os.path.exists(prev.get("file", "")):
+                    continue
+                dt2 = parse_time(rec.get("lastAttendanceTime") or "")
+                dev2 = clean(rec.get("devName") or "未知设备")
+                fld = os.path.join(outdir, dt2.strftime("%Y-%m")) if by_month else outdir
+                tgt = os.path.join(fld, "%s_%s.jpg" % (dt2.strftime("%Y-%m-%d_%H%M%S"), dev2)) if dt2 else None
+                if prev and prev.get("status") == "ok" and tgt and os.path.exists(tgt):
                     result[ym]["ok"] += 1
-                elif rec.get("snappedPicUrl"):
-                    to_probe.append((ym, rec["snappedPicUrl"]))
+                elif url_img:
+                    to_probe.append((ym, rid, url_img))
                 else:
                     result[ym]["cleaned"] += 1
 
     if progress:
         progress("共 %d 张照片需要核对云端状态, 请稍候..." % len(to_probe))
 
-    urls = list(dict.fromkeys(u for _, u in to_probe))
+    urls = list(dict.fromkeys(u for _, _, u in to_probe))
     statuses = {}
     with cf.ThreadPoolExecutor(max_workers=16) as ex:
         statuses = dict(zip(urls, ex.map(lambda u: probe_photo(session, u), urls)))
 
-    for ym, u in to_probe:
+    for ym, rid, u in to_probe:
         if statuses.get(u) == "cleaned":
             result[ym]["cleaned"] += 1
+            state["records"][rid] = {"status": "cleaned",
+                                     "noted_at": datetime.now().strftime("%Y-%m-%d %H:%M:%S")}
         else:
             result[ym]["new"] += 1
 
+    save_state(state_path, state)
     return result
 
 
@@ -252,9 +261,6 @@ def run(session, start, end, outdir, state_path, log=print, by_month=True):
                 if not rid or not dt or not url_img:
                     continue
                 prev = state["records"].get(rid)
-                if prev and prev.get("status") == "ok" and os.path.exists(prev.get("file", "")):
-                    skip += 1
-                    continue
                 if prev and prev.get("status") == "cleaned":
                     cleaned += 1
                     continue
@@ -495,6 +501,8 @@ def run_gui():
             d_end = "%04d/%02d" % (now.year, now.month)
             q.put("正在扫描(并发核对云端照片状态) ...")
             scan = scan_detail(session, "2025/08", d_end, "attendance_state.json",
+                               outdir=out_var.get().strip() or "photos",
+                               by_month=by_month_var.get(),
                                progress=lambda m: q.put(m))
             avail = {m: c["new"] for m, c in scan.items() if c["new"] > 0}
             cleaned = {m: c["cleaned"] for m, c in scan.items() if c["cleaned"] > 0}
