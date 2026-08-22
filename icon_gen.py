@@ -6,42 +6,29 @@ SC = 4
 W = S * SC
 
 
-def scale(v):
+def sc(v):
     return int(v * SC)
 
 
-def gradient(size, top, bottom):
-    col = Image.new("RGB", (1, size))
-    for y in range(size):
-        t = y / (size - 1)
-        col.putpixel((0, y), tuple(int(top[i] + (bottom[i] - top[i]) * t) for i in range(3)))
-    return col.resize((size, size))
-
-
-top = (96, 156, 241)
-bottom = (46, 91, 216)
-
-bg = gradient(W, top, bottom)
-
-mask = Image.new("L", (W, W), 0)
-md = ImageDraw.Draw(mask)
-md.rounded_rectangle([0, 0, W, W], radius=scale(56), fill=255)
+BG = (47, 111, 235, 255)        # MD3 主色蓝
+WHITE = (255, 255, 255, 255)
+SHUTTER = (31, 82, 179, 255)    # 快门内圈(比背景略深)
 
 icon = Image.new("RGBA", (W, W), (0, 0, 0, 0))
-icon.paste(bg, (0, 0), mask)
-
 d = ImageDraw.Draw(icon)
-white = (255, 255, 255, 255)
-lens_dark = (46, 91, 216, 255)
-lens_light = (130, 178, 255, 255)
 
-d.rounded_rectangle([scale(36), scale(100), scale(220), scale(176)], radius=scale(16), fill=white)
-d.rounded_rectangle([scale(92), scale(70), scale(164), scale(104)], radius=scale(10), fill=white)
+# 圆角方形背景
+d.rounded_rectangle([0, 0, W, W], radius=sc(58), fill=BG)
 
-cx, cy = scale(128), scale(138)
-d.ellipse([cx - scale(30), cy - scale(30), cx + scale(30), cy + scale(30)], fill=lens_dark)
-d.ellipse([cx - scale(21), cy - scale(21), cx + scale(21), cy + scale(21)], fill=lens_light)
-d.ellipse([cx - scale(9), cy - scale(11), cx + scale(5), cy + scale(3)], fill=white)
+# 房子屋顶(三角形)
+d.polygon([(sc(128), sc(56)), (sc(46), sc(134)), (sc(210), sc(134))], fill=WHITE)
+
+# 房子主体(圆角矩形)
+d.rounded_rectangle([sc(74), sc(122), sc(182), sc(194)], radius=sc(10), fill=WHITE)
+
+# 相机快门(圆形挖孔 + 中心圆)
+d.ellipse([sc(128 - 27), sc(158 - 27), sc(128 + 27), sc(158 + 27)], fill=SHUTTER)
+d.ellipse([sc(128 - 10), sc(158 - 10), sc(128 + 10), sc(158 + 10)], fill=WHITE)
 
 icon = icon.resize((S, S), Image.LANCZOS)
 icon.save("icon.png")
