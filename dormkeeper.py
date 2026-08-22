@@ -391,6 +391,7 @@ def cli_main():
     ap.add_argument("--fps", type=float, default=2, help="视频帧率, 默认 2")
     ap.add_argument("--video-time", action="store_true", help="视频每帧左上角显示拍摄时间(照片名)")
     ap.add_argument("--video-text", default="", help="视频叠加的自定义文字")
+    ap.add_argument("--video-name", default="attendance_video", help="视频文件名(无需 .mp4)")
     a = ap.parse_args()
 
     url = a.url or input("请粘贴企业微信完整链接: ").strip()
@@ -417,7 +418,11 @@ def cli_main():
 
     run(session, norm_month(start), norm_month(end), a.outdir, a.state, by_month=not a.flat)
     if a.video:
-        make_video(a.outdir, fps=a.fps, show_name=a.video_time, custom_text=a.video_text)
+        name = a.video_name
+        if not name.lower().endswith(".mp4"):
+            name += ".mp4"
+        make_video(a.outdir, video_path=os.path.join(a.outdir, name),
+                   fps=a.fps, show_name=a.video_time, custom_text=a.video_text)
 
 
 # ---------------- GUI ----------------
@@ -523,6 +528,14 @@ def run_gui():
                     style="Big.TCheckbutton").pack(side="left", padx=(16, 0))
     custom_text_var = tk.StringVar()
     tk.Entry(vfrm, textvariable=custom_text_var, width=24, font=("Consolas", 10)).pack(side="left", padx=6)
+
+    vfrm2 = tk.Frame(root)
+    if video_ok:
+        vfrm2.pack(fill="x", padx=22, pady=(4, 0))
+    tk.Label(vfrm2, text="视频名称:", font=("Microsoft YaHei", 9)).pack(side="left")
+    video_name_var = tk.StringVar(value="attendance_video")
+    tk.Entry(vfrm2, textvariable=video_name_var, width=30, font=("Consolas", 10)).pack(side="left", padx=6)
+    tk.Label(vfrm2, text="(无需输入 .mp4)", font=("Microsoft YaHei", 8), fg="#999999").pack(side="left")
 
     log = scrolledtext.ScrolledText(root, state="disabled", height=18, font=("Consolas", 9))
     log.pack(fill="both", expand=True, padx=22, pady=(16, 6))
@@ -695,7 +708,10 @@ def run_gui():
         old = sys.stdout
         sys.stdout = _QueueStream(q)
         try:
-            make_video(outdir or "photos",
+            name = video_name_var.get().strip() or "attendance_video"
+            if not name.lower().endswith(".mp4"):
+                name += ".mp4"
+            make_video(outdir or "photos", video_path=os.path.join(outdir or "photos", name),
                        show_name=video_time_var.get(),
                        custom_text=custom_text_var.get().strip() if video_text_var.get() else "")
         except Exception as ex:
