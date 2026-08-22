@@ -200,13 +200,13 @@ def run(session, start, end, outdir, state_path):
                 if not rid or not dt or not url_img:
                     continue
 
-                # 去重: 已下载 / 已清理 都跳过
+                # 去重: 已下载(且文件仍在) / 已清理 都跳过
                 prev = state["records"].get(rid)
-                if prev and prev.get("status") in ("ok", "cleaned"):
-                    if prev.get("status") == "ok":
-                        skip += 1
-                    else:
-                        cleaned += 1
+                if prev and prev.get("status") == "ok" and os.path.exists(prev.get("file", "")):
+                    skip += 1
+                    continue
+                if prev and prev.get("status") == "cleaned":
+                    cleaned += 1
                     continue
 
                 dev = clean(rec.get("devName") or "未知设备")
