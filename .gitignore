@@ -5,6 +5,7 @@ preview/
 *.jpeg
 *.png
 *.gif
+!icon.png
 
 # 运行时状态与去重清单
 attendance_state.json
