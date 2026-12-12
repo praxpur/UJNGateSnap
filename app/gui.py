@@ -86,7 +86,7 @@ def show_about_dialog(parent, tk):
              font=(FONT_UI, 9), fg="#999999").pack(anchor="w", padx=40, pady=(4, 0))
 
 
-class GateSnapApp:
+class UJNGateSnapApp:
     """出入影记主窗口控制器。"""
 
     def __init__(self, root, tk, ttk, scrolledtext, messagebox):
@@ -397,5 +397,5 @@ def run_gui():
 
     _enable_high_dpi()
     root = tk.Tk()
-    GateSnapApp(root, tk, ttk, scrolledtext, messagebox)
+    UJNGateSnapApp(root, tk, ttk, scrolledtext, messagebox)
     root.mainloop()

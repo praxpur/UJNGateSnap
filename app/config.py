@@ -4,7 +4,7 @@ import os
 import sys
 
 APP_NAME = "出入影记"
-APP_NAME_EN = "GateSnap"
+APP_NAME_EN = "UJNGateSnap"
 
 REPO_URL = "https://github.com/PaleVerge/DormKeeper"
 BLOG_URL = "https://blog.proletlib.xyz/"

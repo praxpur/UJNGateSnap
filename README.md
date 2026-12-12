@@ -1,4 +1,4 @@
-# 出入影记 GateSnap
+# 出入影记 UJNGateSnap
 
 自动从济南大学宿舍管理系统下载个人的考勤抓拍照片（正常 / 晚归 / 未归三种状态的刷脸抓拍），按年月归档保存，支持增量下载，重复运行不会重复下载或覆盖已有照片。
 
@@ -20,7 +20,7 @@ https://ssgl.ujn.edu.cn/dcs/wechatStu/?code=xxxxxxxx&state=wechatStu&VNK=xxxx
 
 ### 方式一：exe 版（推荐，无需安装任何环境）
 
-双击 `GateSnap.exe` 打开图形界面：
+双击 `UJNGateSnap.exe` 打开图形界面：
 
 1. 粘贴复制的链接到「登录链接」输入框
 2. 点击**「扫描可用月份」**，查看各月照片数量
@@ -39,13 +39,13 @@ pip install requests cryptography
 命令行运行：
 
 ```
-python gatesnap.py "复制的链接" --start 2026/01 --end 2026/07
+python UJNGateSnap.py "复制的链接" --start 2026/01 --end 2026/07
 ```
 
 交互式运行（不传链接，进入图形界面；传链接但留空日期则为命令行交互）：
 
 ```
-python gatesnap.py
+python UJNGateSnap.py
 ```
 
 ## 参数说明
@@ -79,7 +79,7 @@ photos/
 ## 项目结构
 
 ```
-├── gatesnap.py        # 程序启动入口（自动分发 GUI / CLI）
+├── UJNGateSnap.py        # 程序启动入口（自动分发 GUI / CLI）
 └── app/
     ├── config.py      # 全局常量、接口地址与资源路径
     ├── auth.py        # 企业微信链接登录与 JSID 加密
@@ -87,7 +87,7 @@ photos/
     ├── downloader.py  # 月份扫描、云端状态探测与照片下载
     ├── video.py       # 照片序列合成 MP4 视频与文字水印
     ├── cli.py         # 命令行参数解析与交互流程
-    └── gui.py         # Tkinter 图形界面（GateSnapApp）
+    └── gui.py         # Tkinter 图形界面（UJNGateSnapApp）
 ```
 
 ## 注意事项

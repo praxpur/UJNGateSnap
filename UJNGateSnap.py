@@ -1,11 +1,11 @@
 # -*- coding: utf-8 -*-
 """
-出入影记 GateSnap —— 考勤抓拍照片归档工具
+出入影记 UJNGateSnap —— 考勤抓拍照片归档工具
 
 用法:
-    python gatesnap.py                           # 图形界面(GUI)
-    python gatesnap.py "链接"                    # 命令行, 交互式选日期
-    python gatesnap.py "链接" --start 2026/01 --end 2026/07
+    python UJNGateSnap.py                           # 图形界面(GUI)
+    python UJNGateSnap.py "链接"                    # 命令行, 交互式选日期
+    python UJNGateSnap.py "链接" --start 2026/01 --end 2026/07
 """
 import sys
 
